@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>California Housing Predictor</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Alpine.js for lightweight interactivity -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.3/dist/cdn.min.js"></script>
+</head>
+<body class="bg-gray-50 min-h-screen py-12 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-3xl mx-auto" x-data="predictor()">
+        
+        <div class="text-center mb-10">
+            <h1 class="text-4xl font-bold text-gray-900 mb-2">Housing Price Predictor</h1>
+            <p class="text-gray-600">Enter district details to estimate the median house value.</p>
+        </div>
+
+        <div class="bg-white shadow-xl rounded-lg overflow-hidden">
+            <div class="p-8">
+                <form @submit.prevent="submitPrediction" class="space-y-6">
+                    
+                    <!-- Geographic Location -->
+                    <div class="bg-blue-50 p-4 rounded-md">
+                        <h3 class="text-lg font-semibold text-blue-800 mb-4">Location</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Longitude</label>
+                                <input type="number" step="0.01" x-model.number="form.longitude" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" required>
+                                <p class="text-xs text-gray-500 mt-1">e.g. -122.23</p>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Latitude</label>
+                                <input type="number" step="0.01" x-model.number="form.latitude" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" required>
+                                <p class="text-xs text-gray-500 mt-1">e.g. 37.88</p>
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Ocean Proximity</label>
+                                <select x-model="form.ocean_proximity" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
+                                    <option value="<1H OCEAN">&lt;1H OCEAN</option>
+                                    <option value="INLAND">INLAND</option>
+                                    <option value="NEAR OCEAN">NEAR OCEAN</option>
+                                    <option value="NEAR BAY">NEAR BAY</option>
+                                    <option value="ISLAND">ISLAND</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- District Details -->
+                    <div class="bg-green-50 p-4 rounded-md">
+                        <h3 class="text-lg font-semibold text-green-800 mb-4">District Stats</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Median Income (Tens of $k)</label>
+                                <input type="number" step="0.0001" x-model.number="form.median_income" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-green-500 focus:border-green-500" required>
+                                <p class="text-xs text-gray-500 mt-1">e.g. 8.3252 (represents $83,252)</p>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Median House Age</label>
+                                <input type="number" x-model.number="form.housing_median_age" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-green-500 focus:border-green-500" required>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Population</label>
+                                <input type="number" x-model.number="form.population" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-green-500 focus:border-green-500" required>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Households</label>
+                                <input type="number" x-model.number="form.households" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-green-500 focus:border-green-500" required>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Total Rooms</label>
+                                <input type="number" x-model.number="form.total_rooms" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-green-500 focus:border-green-500" required>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Total Bedrooms</label>
+                                <input type="number" x-model.number="form.total_bedrooms" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-green-500 focus:border-green-500" required>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Submit Button -->
+                    <div class="pt-4">
+                        <button type="submit" 
+                                :disabled="loading"
+                                class="w-full bg-indigo-600 text-white font-bold py-3 px-4 rounded-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition duration-150 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center">
+                            <svg x-show="loading" class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                            </svg>
+                            <span x-text="loading ? 'Calculating...' : 'Predict Price'"></span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+            
+            <!-- Result Area -->
+            <div x-show="result !== null" 
+                 x-transition
+                 class="bg-gray-800 px-8 py-6 border-t border-gray-700 text-center">
+                 <p class="text-gray-400 text-sm uppercase tracking-wide font-semibold">Estimated Value</p>
+                 <p class="text-4xl font-bold text-green-400 mt-2" x-text="formattedResult"></p>
+            </div>
+
+            <!-- Error Message -->
+            <div x-show="error" 
+                 x-transition
+                 class="bg-red-50 px-8 py-4 border-t border-red-200 text-center text-red-700">
+                 <p x-text="error"></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function predictor() {
+            return {
+                loading: false,
+                result: null,
+                error: null,
+                form: {
+                    longitude: -122.23,
+                    latitude: 37.88,
+                    housing_median_age: 41.0,
+                    total_rooms: 880.0,
+                    total_bedrooms: 129.0,
+                    population: 322.0,
+                    households: 126.0,
+                    median_income: 8.3252,
+                    ocean_proximity: "NEAR BAY"
+                },
+                get formattedResult() {
+                    if (this.result === null) return '';
+                    return new Intl.NumberFormat('en-US', { 
+                        style: 'currency', 
+                        currency: 'USD',
+                        maximumFractionDigits: 0 
+                    }).format(this.result);
+                },
+                async submitPrediction() {
+                    this.loading = true;
+                    this.error = null;
+                    this.result = null;
+
+                    try {
+                        const response = await fetch('http://localhost:8000/predict', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                            },
+                            body: JSON.stringify({
+                                data: [this.form]
+                            })
+                        });
+
+                        if (!response.ok) {
+                            throw new Error(`Server error: ${response.statusText}`);
+                        }
+
+                        const data = await response.json();
+                        // The API returns a list of predictions, we take the first one
+                        this.result = data[0];
+                    } catch (err) {
+                        this.error = "Failed to get prediction. Ensure the inference server is running.";
+                        console.error(err);
+                    } finally {
+                        this.loading = false;
+                    }
+                }
+            }
+        }
+    </script>
+</body>
+</html>
+
